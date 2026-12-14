@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>波波程式冒險</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<style>
+/* 版面:上方關卡地圖;下方三欄=舞台 / 積木程式 / 流程圖,窄螢幕依序堆疊 */
+:root{color-scheme:light;
+ --sky:#dff1fb;--card:#fff;--ink:#1d3557;--soft:#5b7291;--line:#c3dbea;
+ --move:#2f7de1;--turn:#8a56d6;--loop:#e07a10;--cond:#178a5a;--func:#cc3f78;
+ --go:#1f9d55;--bad:#d92d3a;--sun:#ffd23f;--grass:#bfe6a8;--path:#fff6d8;
+ --font:'Huninn','PingFang TC','Microsoft JhengHei',system-ui,sans-serif}
+body{background:var(--sky);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.5}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;cursor:pointer;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:6px 12px;touch-action:manipulation}
+button:focus-visible,select:focus-visible{outline:4px solid var(--sun);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.wrap{max-width:1360px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 32px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+h1{font-size:1.6rem;margin:0;font-weight:400;flex:1 0 auto}
+[hidden]{display:none!important}
+h2{font-size:1rem;margin:0 0 8px;font-weight:400;color:var(--soft);letter-spacing:.05em}
+#map{display:flex;gap:10px;overflow-x:auto;padding:10px 2px;margin-bottom:4px}
+.world{flex:none;background:var(--card);border-radius:16px;padding:6px 10px 8px;border-bottom:5px solid var(--w)}
+.world b{display:block;font-weight:400;font-size:.85rem;color:var(--w)}
+.world div{display:flex;gap:6px}
+.lv{width:46px;height:48px;padding:0;line-height:1.1;font-size:1.05rem}
+.lv small{display:block;font-size:.6rem;color:#b77900;letter-spacing:-1px}
+.lv[aria-current=true]{background:var(--sun);border-color:var(--ink)}
+.mission{background:var(--card);border-radius:18px;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.mission p{margin:0;flex:1;min-width:220px;font-size:1.1rem}
+.mission strong{font-weight:400;background:var(--sun);border-radius:8px;padding:0 8px;margin-right:6px}
+main{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.panel{background:var(--card);border-radius:20px;padding:12px;min-width:0}
+@media(min-width:760px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#flowPanel{grid-column:1/-1}}
+@media(min-width:1140px){main{grid-template-columns:minmax(0,5fr) minmax(0,4fr) minmax(0,4fr);align-items:start}#flowPanel{grid-column:auto}}
+#board{display:block;width:100%;max-height:56vh;touch-action:manipulation}
+#bot{transition:transform var(--t,.4s) ease-in-out}
+#bot.bump .shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+#say{min-height:52px;margin:8px 0;padding:8px 14px;border-radius:14px;background:#eef7ff;border:2px dashed var(--line);display:flex;align-items:center}
+#say.bad{background:#ffeced;border-color:var(--bad)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px}
+.ctrl button{flex:1;min-width:92px;min-height:48px}
+#run{background:var(--go);border-color:#14703c;color:#fff;font-size:1.2rem}
+.speed{display:flex;gap:6px;margin-top:8px;align-items:center;font-size:.9rem;color:var(--soft);flex-wrap:wrap}
+.speed button{padding:2px 10px}
+.speed button[aria-pressed=true]{background:var(--sun);border-color:var(--ink);color:var(--ink)}
+#palette{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:10px;border-bottom:2px dashed var(--line);margin-bottom:8px}
+.pal,.head{touch-action:none;user-select:none;-webkit-user-select:none;background:var(--c);color:#fff;border:0;border-radius:12px;box-shadow:0 4px 0 rgba(0,0,0,.22)}
+.pal{padding:8px 14px;min-height:46px}
+.F{--c:var(--move)}.L,.R{--c:var(--turn)}.N,.U{--c:var(--loop)}.I{--c:var(--cond)}.C{--c:var(--func)}
+.zone{background:#f4f9fd;border-radius:14px;padding:6px 8px 10px;margin-top:8px;min-height:90px;overflow-x:auto}
+.zone>h2{margin:0}
+.blk{margin:0}
+.head{display:inline-flex;gap:8px;align-items:center;padding:6px 6px 6px 14px;min-height:42px;cursor:grab}
+.head select{font:inherit;border:0;border-radius:8px;padding:2px 4px;background:#fff;color:var(--ink);touch-action:manipulation}
+.x{background:rgba(255,255,255,.25);border:0;color:#fff;border-radius:8px;width:30px;height:30px;padding:0}
+.inner{margin-left:12px;border-left:8px solid var(--c);padding-left:8px;border-radius:0 0 0 10px}
+.lab{font-size:.85rem;color:var(--c);margin-top:4px}
+.blk.on>.head{outline:4px solid var(--sun);outline-offset:1px;transform:translateX(6px)}
+.blk.err>.head{outline:4px solid var(--bad);outline-offset:1px}
+.dz{display:block;width:100%;min-width:150px;height:14px;padding:0;border:0;background:transparent;position:relative;border-radius:6px}
+.dz::after{content:"";position:absolute;left:4px;right:40%;top:6px;height:2px;background:var(--line);opacity:.5}
+.dz:hover::after{opacity:1}
+.dz.cur{height:34px;border:2px dashed var(--ink);background:#fff7cf;font-size:.8rem;line-height:28px;text-align:left;padding-left:10px;margin:2px 0}
+.dz.cur::after{display:none}
+.dz.over{height:34px;background:var(--sun)}
+#ghost{position:fixed;pointer-events:none;z-index:30;opacity:.9;padding:8px 14px;border-radius:12px;color:#fff;background:var(--c);transform:translate(-50%,-120%)}
+#count{font-size:.9rem;color:var(--soft);margin-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+#flow{overflow:auto;max-height:70vh}
+#flow svg{display:block;margin:0 auto;font-family:var(--font);font-size:14px}
+.fn rect,.fn polygon{fill:#fff;stroke-width:2.5;stroke:var(--c)}
+.fn.term rect{fill:var(--ink);stroke:var(--ink)}.fn.term text{fill:#fff}
+.fn text{fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.fn.on rect,.fn.on polygon{fill:var(--sun);stroke:var(--ink);stroke-width:4}
+.wire{fill:none;stroke:#7b93ad;stroke-width:2}
+.tag{fill:var(--soft);font-size:12px}
+dialog{border:0;border-radius:24px;padding:22px;max-width:min(520px,calc(100vw - 32px));color:var(--ink);background:var(--card);font-family:var(--font)}
+dialog::backdrop{background:rgba(20,45,80,.55)}
+dialog h3{font-weight:400;font-size:1.5rem;margin:0 0 8px;text-align:center}
+.big{font-size:3rem;text-align:center;color:#f2a900;letter-spacing:6px}
+.big i{font-style:normal;display:inline-block;animation:pop .5s backwards}.big i:nth-child(2){animation-delay:.18s}.big i:nth-child(3){animation-delay:.36s}
+@keyframes pop{from{transform:scale(0) rotate(-90deg)}}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+dialog li{margin-bottom:6px}
+#board.guess{outline:5px dashed var(--turn);border-radius:16px;cursor:pointer}
+#pred[aria-pressed=true]{background:var(--sun);border-color:var(--ink)}
+#tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#tools button[aria-pressed=true]{background:var(--sun);border-color:var(--ink)}
+#coach{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--ink);color:#fff;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center}
+#coach p{margin:0;flex:1 1 280px;max-width:720px;font-size:1.15rem}
+#coach button{color:var(--ink)}
+#coach small{display:block;color:var(--sun);font-size:.85rem}
+#coach.nope{animation:shake .4s}
+body.guided{padding-bottom:210px}
+.tg{outline:5px solid #ff5a36!important;outline-offset:3px;animation:glow 1s infinite alternate}
+@keyframes glow{to{outline-color:var(--sun)}}
+#finger{position:fixed;z-index:25;font-size:2.4rem;pointer-events:none;animation:tap .7s infinite alternate;line-height:1}
+@keyframes tap{to{transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<header><h1>🤖 波波程式冒險</h1>
+ <button id="snd" aria-pressed="true">🔔 音效開</button>
+ <button id="pred" aria-pressed="false">🔮 每關都先猜:關</button>
+ <button id="learn">🧭 跟我學</button>
+ <button id="guide">👩‍🏫 給老師和家長</button></header>
+<nav id="map" aria-label="關卡地圖"></nav>
+<div class="mission"><p id="goalText"></p>
+ <button id="read">🔊 念給我聽</button><button id="hint">💡 提示</button></div>
+<main>
+ <section class="panel" aria-label="舞台">
+  <div id="tools" hidden></div>
+  <svg id="board" role="img" aria-label="機器人地圖"></svg>
+  <div id="say" role="status" aria-live="polite"></div>
+  <div class="ctrl"><button id="run">▶ 執行</button><button id="step">👣 走一步</button><button id="reset">↺ 回起點</button></div>
+  <div class="speed">速度 <button data-s="800">🐢 慢</button><button data-s="450">🚶 中</button><button data-s="200">🐇 快</button></div>
+ </section>
+ <section class="panel" aria-label="積木程式">
+  <h2>積木箱 · 點一下或拖過去,點橫線可換位置</h2><div id="palette"></div>
+  <div id="code"></div>
+  <div id="count"></div>
+ </section>
+ <section class="panel" id="flowPanel" aria-label="流程圖"><h2>流程圖 · 電腦照箭頭一步一步做</h2><div id="flow"></div></section>
+</main>
+</div>
+<div id="coach" role="region" aria-label="引導教練" hidden></div><div id="finger" aria-hidden="true" hidden>👆</div>
+<dialog id="dlg"></dialog>
+
+<script>
+const $=s=>document.querySelector(s);
+const NAME={F:'⬆ 前進',L:'↶ 左轉',R:'↷ 右轉',N:'🔁 重複',U:'🏁 重複直到終點',I:'❓ 如果…否則',C:'⭐ 我的招式'};
+const COND={f:'前面有路',l:'左邊有路',r:'右邊有路'};
+const COL={F:'--move',L:'--turn',R:'--turn',N:'--loop',U:'--loop',I:'--cond',C:'--func'};
+const WORLDS=[['① 順序','--move'],['② 除錯偵探','--turn'],['③ 重複','--loop'],['④ 條件判斷','--cond'],['⑤ 自訂積木','--func']];
+/* 地圖:# 草叢 . 路 S 起點 G 家 * 電池;d:0北 1東 2南 3西 */
+const LEVELS=[
+{w:0,name:'出發回家',d:1,map:['#####','S..G#','#####'],use:'F',sol:'F F F',text:'幫波波走回家。想一想:要前進幾次?',hints:['用手指數一數,從波波到房子有幾格。','放 3 個「前進」,再按執行。'],learn:'電腦會照順序,從上到下一個一個做。'},
+{w:0,name:'撿電池',d:1,map:['#####','S.*.G','#####'],use:'F',sol:'F F F F',text:'走回家,路上的電池要撿起來。',hints:['走到電池上面就會自動撿起來。','一共要走 4 格。'],learn:'一個指令只做一件事。'},
+{w:0,name:'轉個彎',d:1,map:['S..##','##.##','##G##'],use:'FLR',sol:'F F R F F',text:'路轉彎了!用「左轉」「右轉」幫波波換方向。轉彎只會轉身,不會前進。',hints:['想像你就是波波,臉朝黃色箭頭的方向。','前進、前進、右轉、前進、前進。'],learn:'轉向和前進是兩個不同的步驟。'},
+{w:1,name:'轉錯邊了',d:0,map:['..G#','.###','S###'],use:'FLR',sol:'F F R F F',start:'F F L F F',text:'有人寫好了程式,可是裡面有一個錯。按執行看看,找出錯的積木,換掉它。',hints:['按「走一步」,看哪一步走得怪怪的。','第 3 個積木的方向反了。'],learn:'找出錯誤並修好,叫做「除錯」(debug)。'},
+{w:1,name:'少了一步',d:1,map:['S.*','##.','G..'],use:'FLR',sol:'F F R F F R F F',start:'F F R F R F F',text:'這個程式漏掉了一個積木。把它找出來、補進去。',hints:['用「走一步」檢查,看波波在哪裡提早轉彎。','第一次右轉後面要前進兩次。點積木之間的橫線,就能插在那裡。'],learn:'一步一步檢查,就能找到問題在哪裡。'},
+{w:2,name:'好長的路',d:1,map:['########','S.....G#','########'],use:'FN',sol:'N6(F)',limit:3,text:'路好長!最多只能用 3 個積木。試試「重複」。',hints:['把「前進」放進「重複」的肚子裡。','重複 6 次:前進。'],learn:'一樣的事做很多次,可以用「迴圈」。'},
+{w:2,name:'下樓梯',d:1,map:['S.###','#..##','##..#','###.G'],use:'FLRN',sol:'N3(F R F L) F',text:'樓梯每一階的走法都一樣。找出重複的部分!',hints:['走一階是:前進、右轉、前進、左轉。','重複 3 次走一階,最後再前進 1 次。'],learn:'先找出「規律」,再用迴圈。'},
+{w:2,name:'繞花園',d:1,map:['S..*','G##.','.##.','*..*'],use:'FLRN',sol:'N3(F F F R) F F',text:'繞著花園走一圈,把 3 顆電池都撿回來。',hints:['每一邊的走法:前進 3 次,再右轉。','重複 3 次之後,還要再前進 2 次。'],learn:'迴圈裡可以放好幾個積木,會整組一起重複。'},
+{w:3,name:'不知道多遠',d:1,map:['#########','S......G#','#########'],use:'FU',sol:'U(F)',text:'不用數格子!讓波波「重複直到終點」。',hints:['把「前進」放進「重複直到終點」裡。'],learn:'電腦可以一直檢查「到了沒」,到了才停。'},
+{w:3,name:'聰明轉彎',d:1,map:['S....','####.','####.','G....'],use:'FRUI',sol:'U(If(F|R))',limit:4,text:'教波波自己判斷:如果前面有路就前進,否則右轉。',hints:['最外面放「重複直到終點」,裡面放「如果…否則」。','如果前面有路:前進。否則:右轉。'],learn:'「如果…否則」讓程式可以做決定。'},
+{w:3,name:'左彎右拐',d:1,map:['S..##','##.##','##...','####.','##G..'],use:'FLRUI',sol:'U(If(F|Il(L|R)))',text:'這次有左彎也有右彎。「如果」裡面還可以再放一個「如果」!',hints:['前面有路就前進,否則再想想要往哪轉。','否則裡面放:如果左邊有路→左轉,否則→右轉。'],learn:'判斷裡面可以再包一個判斷。'},
+{w:4,name:'發明招式',d:1,map:['S.###','#..##','##..#','###.G'],use:'FLRC',sol:'C C C F',func:'F R F L',limit:9,text:'把「走一階」做成你的招式,之後只要叫它的名字就好。',hints:['先點「我的招式」框框,放:前進、右轉、前進、左轉。','再點主程式,放 3 次「我的招式」和 1 個前進。'],learn:'把一組步驟取一個名字,叫做「函式」。'},
+{w:4,name:'大階梯',d:1,map:['S..####','##.####','##...##','####.##','####...','######.','######G'],use:'FLRNC',sol:'N3(C)',func:'F F R F F L',limit:8,text:'招式加上重複,威力加倍!',hints:['招式:走完一個大階梯。','前進2次、右轉、前進2次、左轉。主程式重複 3 次招式。'],learn:'函式和迴圈可以一起用。'},
+{w:4,name:'電池大豐收',d:1,map:['#*#*#*#','S.....G','#######'],use:'FLRNC',sol:'N3(C)',func:'F L F L L F L F',limit:11,text:'最後挑戰!上面三個小洞都藏著電池。把大問題切成一樣的小問題。',hints:['一組動作:走到洞口、進去撿、轉身出來、走到下一段。','招式:前進、左轉、前進、左轉、左轉、前進、左轉、前進。重複 3 次。'],learn:'大問題可以拆成小問題,這就是程式設計師的祕訣!'}
+];
+const FREE={w:-1,name:'自由創作',d:1,map:['S.....','......','..##..','......','......','.....G'],use:'FLRNUIC',text:'自己蓋迷宮!先選上面的工具,再點地圖格子。然後寫程式挑戰自己,或考考同學。',hints:['蓋好之後,試試「重複直到終點」加「如果」。'],learn:'你設計了自己的題目,也解開了它!'};
+
+/* ---------- 程式樹 ---------- */
+let uid=1;
+const mk=t=>{const n={id:uid++,t};if(t==='N'){n.n=3;n.body=[]}if(t==='U')n.body=[];if(t==='I'){n.c='f';n.body=[];n.els=[]}return n};
+function parse(s){let i=0;s=s||'';function list(){const a=[];while(i<s.length){const ch=s[i];if(ch===')'||ch==='|')break;i++;if(ch===' ')continue;const n=mk(ch);
+ if(ch==='N'){n.n=+s[i++]}if(ch==='I'){n.c=s[i++]}
+ if(n.body){i++;n.body=list();if(s[i]==='|'){i++;n.els=list()}i++}a.push(n)}return a}return list()}
+const size=a=>a.reduce((s,n)=>s+1+size(n.body||[])+size(n.els||[]),0);
+
+/* ---------- 世界與直譯器 ---------- */
+const DIR=[[0,-1],[1,0],[0,1],[-1,0]];
+function world(lv){const g=lv.map.map(r=>[...r]);const w={g,d:lv.d,deg:lv.d*90,need:0,got:new Set()};
+ g.forEach((r,y)=>r.forEach((c,x)=>{if(c==='S'){w.x=x;w.y=y}if(c==='*')w.need++}));return w}
+const open=(w,d)=>{const r=w.g[w.y+DIR[d][1]];const c=r&&r[w.x+DIR[d][0]];return !!c&&c!=='#'};
+const home=w=>w.g[w.y][w.x]==='G';
+const won=w=>home(w)&&w.got.size===w.need;
+function* interpret(main,func,w){let ticks=0;
+ function* seq(a){for(const n of a){const r=yield* node(n);if(r)return r}}
+ function* node(n){if(++ticks>400)return 'limit';
+  if(n.t==='F'){if(!open(w,w.d)){yield{id:n.id,bump:true,say:'前面是草叢!'};return 'bump'}
+   w.x+=DIR[w.d][0];w.y+=DIR[w.d][1];const k=w.x+','+w.y;let bat=false;if(w.g[w.y][w.x]==='*'&&!w.got.has(k)){w.got.add(k);bat=true}
+   yield{id:n.id,moved:true,bat,say:'前進'};return won(w)?'win':null}
+  if(n.t==='L'||n.t==='R'){const k=n.t==='L'?-1:1;w.d=(w.d+k+4)%4;w.deg+=k*90;yield{id:n.id,moved:true,say:n.t==='L'?'左轉':'右轉'};return}
+  if(n.t==='N'){for(let i=0;i<n.n;i++){yield{id:n.id,say:`重複:第 ${i+1} 次(共 ${n.n} 次)`};const r=yield* seq(n.body);if(r)return r}return}
+  if(n.t==='U'){while(true){if(++ticks>400)return 'limit';const at=home(w);yield{id:n.id,say:at?'到終點了嗎?到了,離開迴圈':'到終點了嗎?還沒,再做一次'};if(at)return;const r=yield* seq(n.body);if(r)return r}}
+  if(n.t==='I'){const d=(w.d+{f:0,l:3,r:1}[n.c])%4,yes=open(w,d);yield{id:n.id,say:`${COND[n.c]}嗎?${yes?'有!走「是」':'沒有,走「否」'}`};return yield* seq(yes?n.body:n.els)}
+  if(n.t==='C'){yield{id:n.id,say:'使出我的招式!'};return yield* seq(func)}
+ }
+ const r=yield* seq(main);return r||(won(w)?'win':'end')}
+
+/* ---------- 狀態 ---------- */
+let store={stars:{},code:{}};
+try{Object.assign(store,JSON.parse(localStorage.getItem('bobo')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('bobo',JSON.stringify(store))}catch(e){}};
+let cur=0,lv,w,main=[],func=[],cursor={key:'main',idx:0},it=null,playing=false,timer=null,speed=450,hintI=0,sound=true,tool='#',runId=0;
+
+function load(i){endCoach();guess=null;cur=i;lv=i<=-10?TUTS[-10-i]:i<0?FREE:LEVELS[i];hintI=0;
+ const s=i<=-10?null:store.code[i];
+ if(s){main=s.main;func=s.func;const max=a=>a.forEach(n=>{uid=Math.max(uid,n.id+1);max(n.body||[]);max(n.els||[])});max(main);max(func);if(i<0&&s.map)FREE.map=s.map}
+ else{main=parse(lv.start);func=[]}
+ cursor={key:'main',idx:main.length};
+ $('#goalText').innerHTML=`<strong>${i<=-10?'引導練習':i<0?'創作':'第 '+(i+1)+' 關'}</strong>${lv.name}:${lv.text}`;
+ $('#tools').hidden=i!==-1;
+ reset();renderCode();renderMap()}
+function persist(){if(cur<=-10)return;store.code[cur]={main,func,...(cur<0?{map:FREE.map}:{})};save()}
+
+function renderMap(){const nav=$('#map');const x=nav.scrollLeft;nav.innerHTML='';
+ const t=document.createElement('div');t.className='world';t.style.setProperty('--w','#d9480f');t.innerHTML='<b>🧭 跟我學</b><div></div>';
+ TUTS.forEach((u,k)=>{const b=document.createElement('button');b.className='lv';b.innerHTML=`${u.icon}<small>${store.tut?.['s'+k]?'★':store.tut?.['h'+k]?'◎':store.tut?.[k]?'✓':'　'}</small>`;b.title=u.name;b.setAttribute('aria-label','引導:'+u.name);b.setAttribute('aria-current',cur===-10-k);b.onclick=()=>pickStage(k);t.lastChild.append(b)});nav.append(t);
+ WORLDS.forEach(([name,c],wi)=>{const d=document.createElement('div');d.className='world';d.style.setProperty('--w',`var(${c})`);d.innerHTML=`<b>${name}</b><div></div>`;
+  LEVELS.forEach((l,i)=>{if(l.w!==wi)return;const b=document.createElement('button');b.className='lv';const s=store.stars[i]||0;b.innerHTML=`${i+1}<small>${'★'.repeat(s)+'☆'.repeat(3-s)}</small>`;b.setAttribute('aria-current',i===cur);b.title=l.name;b.onclick=()=>load(i);d.lastChild.append(b)});nav.append(d)});
+ const d=document.createElement('div');d.className='world';d.style.setProperty('--w','var(--go)');d.innerHTML='<b>✏️ 創作</b><div></div>';const b=document.createElement('button');b.className='lv';b.style.width='62px';b.textContent='🎨';b.setAttribute('aria-label','自由創作');b.setAttribute('aria-current',cur<0);b.onclick=()=>load(-1);d.lastChild.append(b);nav.append(d);nav.scrollLeft=x}
+
+/* ---------- 舞台 ---------- */
+const S=80;
+function renderBoard(){const svg=$('#board'),H=w.g.length,W=w.g[0].length;svg.setAttribute('viewBox',`-4 -4 ${W*S+8} ${H*S+8}`);let h='';
+ w.g.forEach((r,y)=>r.forEach((c,x)=>{const X=x*S,Y=y*S;
+  h+=`<g data-x="${x}" data-y="${y}" ${guessing&&c!=='#'?'tabindex="0" role="button" aria-label="猜第'+(y+1)+'排第'+(x+1)+'格"':''}><rect x="${X+2}" y="${Y+2}" width="${S-4}" height="${S-4}" rx="14" fill="${c==='#'?'var(--grass)':'var(--path)'}" stroke="${c==='#'?'#9fd184':'#eeda9a'}" stroke-width="2"/>`;
+  const E=(t,s)=>`<text x="${X+S/2}" y="${Y+S/2}" text-anchor="middle" dominant-baseline="central" font-size="${s}">${t}</text>`;
+  if(c==='#')h+=E((x*7+y*3)%4?'🌿':'🌳',34);if(c==='G')h+=E('🏠',50);if(c==='*'&&!w.got.has(x+','+y))h+=E('🔋',44);
+  if(c==='S')h+=`<circle cx="${X+S/2}" cy="${Y+S/2}" r="28" fill="none" stroke="#d9bd62" stroke-width="3" stroke-dasharray="6 6"/>`;h+='</g>'}));
+ if(guess&&guess.key===stateKey())h+=`<g transform="translate(${guess.x*S+S/2} ${guess.y*S+S/2})"><circle r="33" fill="none" stroke="var(--turn)" stroke-width="5" stroke-dasharray="9 6"/><text x="24" y="-22" font-size="26" text-anchor="middle">🔮</text></g>`;
+ svg.classList.toggle('guess',!!guessing);
+ h+=`<g id="bot"><g class="shake"><rect x="-29" y="-20" width="9" height="40" rx="4" fill="#33415c"/><rect x="20" y="-20" width="9" height="40" rx="4" fill="#33415c"/>
+ <path d="M0-38 13-22H-13Z" fill="#ffd23f" stroke="#1d3557" stroke-width="3" stroke-linejoin="round"/>
+ <rect x="-22" y="-23" width="44" height="47" rx="15" fill="#ff7a59" stroke="#1d3557" stroke-width="3"/>
+ <circle cx="-9" cy="-7" r="8" fill="#fff"/><circle cx="9" cy="-7" r="8" fill="#fff"/><circle cx="-9" cy="-10" r="4" fill="#1d3557"/><circle cx="9" cy="-10" r="4" fill="#1d3557"/>
+ <path d="M-8 9q8 8 16 0" fill="none" stroke="#1d3557" stroke-width="3" stroke-linecap="round"/></g></g>`;
+ svg.innerHTML=h;placeBot()}
+function placeBot(){const b=$('#bot');b.style.setProperty('--t',speed*.8+'ms');b.style.transform=`translate(${w.x*S+S/2}px,${w.y*S+S/2}px) rotate(${w.deg}deg)`}
+$('#board').addEventListener('click',e=>{const g=e.target.closest('g[data-x]');if(!g)return;if(guessing)return makeGuess(+g.dataset.x,+g.dataset.y);if(cur!==-1)return;stop();
+ const x=+g.dataset.x,y=+g.dataset.y,m=FREE.map.map(r=>[...r]);const old=m[y][x];if(old==='S'||(old==='G'&&tool!=='S'&&tool!=='G'))return say('起點和房子要先用它們的工具搬走喔。');
+ if(tool==='S'||tool==='G'){if(old==='S'||old==='G')return;m.forEach(r=>r.forEach((c,i)=>{if(c===tool)r[i]='.'}));m[y][x]=tool}else m[y][x]=old===tool?'.':tool;
+ FREE.map=m.map(r=>r.join(''));persist();reset()});
+[['#','🌳 草叢'],['*','🔋 電池'],['G','🏠 房子'],['S','🤖 起點'],['.','⬜ 擦掉']].forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',k===tool);b.onclick=()=>{tool=k;[...$('#tools').children].forEach(c=>c.setAttribute('aria-pressed',c===b))};$('#tools').append(b)});
+
+/* ---------- 積木編輯 ---------- */
+function find(id,a=null){if(a===null)return find(id,main)||find(id,func);for(let i=0;i<a.length;i++){const n=a[i];if(n.id===id)return{a,i,n};const r=find(id,n.body||[])||find(id,n.els||[]);if(r)return r}return null}
+function listOf(key){if(key==='main')return main;if(key==='func')return func;const[id,p]=key.split(':');const f=find(+id);return f&&f.n[p]}
+const inFunc=key=>key==='func'||(key!=='main'&&!!find(+key.split(':')[0],func));
+function edited(){stop();reset();persist();renderCode()}
+function insert(node,key,idx){if(node.t==='C'&&inFunc(key))return say('招式裡面不能再叫自己,不然會停不下來!',true);
+ const a=listOf(key);if(!a)return;a.splice(idx,0,node);cursor=node.body?{key:node.id+':body',idx:node.body.length}:{key,idx:idx+1};tone(520);edited()}
+function remove(id){const f=find(id);f.a.splice(f.i,1);cursor={key:inFunc(cursor.key)&&lv.use.includes('C')?'func':'main',idx:0};cursor.idx=listOf(cursor.key).length;edited()}
+function add(t){if(!listOf(cursor.key))cursor={key:'main',idx:main.length};insert(mk(t),cursor.key,cursor.idx)}
+
+function renderList(a,key){const box=document.createElement('div');
+ const dz=i=>{const b=document.createElement('button');b.className='dz';b.dataset.key=key;b.dataset.idx=i;b.setAttribute('aria-label','把新積木放在這裡');
+  if(cursor.key===key&&cursor.idx===i){b.classList.add('cur');b.textContent='👉 新積木放這裡'}b.onclick=()=>{cursor={key,idx:i};renderCode()};return b};
+ box.append(dz(0));
+ a.forEach((n,i)=>{const d=document.createElement('div');d.className='blk '+n.t;d.dataset.id=n.id;
+  const head=document.createElement('div');head.className='head';head.innerHTML=`<span>${NAME[n.t]}</span>`;
+  const sel=(opts,val,label,fn)=>{const s=document.createElement('select');s.id=label+n.id;s.setAttribute('aria-label',label);opts.forEach(([v,t])=>s.add(new Option(t,v)));s.value=val;s.onchange=()=>{fn(s.value);edited()};head.append(s)};
+  if(n.t==='N')sel([2,3,4,5,6,7,8,9].map(v=>[v,v+' 次']),n.n,'次數',v=>n.n=+v);
+  if(n.t==='I')sel(Object.entries(COND),n.c,'條件',v=>n.c=v);
+  const x=document.createElement('button');x.className='x';x.textContent='✕';x.setAttribute('aria-label','刪除'+NAME[n.t]);x.onclick=()=>remove(n.id);head.append(x);
+  drag(head,n.t,n.id);d.append(head);
+  if(n.body){const part=(p,label)=>{if(label){const l=document.createElement('div');l.className='lab';l.textContent=label;d.append(l)}const inner=renderList(n[p],n.id+':'+p);inner.className='inner';d.append(inner)};
+   part('body',n.t==='I'?'✔ 是:':'');if(n.t==='I')part('els','✘ 否則:')}
+  box.append(d,dz(i+1))});
+ return box}
+function renderCode(){const pal=$('#palette');pal.innerHTML='';
+ [...lv.use].forEach(t=>{const b=document.createElement('button');b.className='pal '+t;b.textContent=NAME[t];drag(b,t);b.onclick=e=>{if(e.detail===0)add(t)};pal.append(b)});
+ const code=$('#code');code.innerHTML='';
+ const zone=(title,a,key)=>{const z=document.createElement('div');z.className='zone';z.innerHTML=`<h2>${title}</h2>`;z.append(renderList(a,key));code.append(z)};
+ zone('▶ 主程式(從這裡開始)',main,'main');if(lv.use.includes('C'))zone('⭐ 我的招式',func,'func');
+ const n=size(main)+size(func);
+ $('#count').innerHTML=`<span>用了 ${n} 個積木${lv.limit?`(最多 ${lv.limit} 個)`:''}</span>`;
+ const c=document.createElement('button');c.textContent=lv.start?'🧹 還原題目':'🗑 全部清掉';c.onclick=()=>{main=parse(lv.start);func=[];cursor={key:'main',idx:main.length};edited()};$('#count').append(c);
+ renderFlow();if(T_)setTimeout(tutSync)}
+
+/* 拖拉與點選共用:移動超過 8px 才算拖拉 */
+function drag(el,type,id){el.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('select,.x'))return;e.preventDefault();
+ const x0=e.clientX,y0=e.clientY;let ghost=null,over=null;
+ const move=ev=>{if(!ghost){if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<8)return;ghost=document.createElement('div');ghost.id='ghost';ghost.className=type;ghost.textContent=NAME[type];document.body.append(ghost)}
+  ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px';
+  if(ev.clientY>innerHeight-50)scrollBy(0,14);if(ev.clientY<50)scrollBy(0,-14);
+  let best=null,bd=60;document.querySelectorAll('#code .dz').forEach(z=>{if(id&&el.parentElement.contains(z))return;const r=z.getBoundingClientRect();const d=Math.hypot(Math.max(r.left-ev.clientX,0,ev.clientX-r.right),ev.clientY-(r.top+r.height/2));if(d<bd){bd=d;best=z}});
+  if(best!==over){over&&over.classList.remove('over');over=best;over&&over.classList.add('over')}};
+ const end=ev=>{removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+  if(!ghost){if(ev.type==='pointerup'){if(!id)add(type);else{const f=find(id);const z=el.parentElement.nextElementSibling;cursor={key:z.dataset.key,idx:f.i+1};renderCode()}}return}
+  ghost.remove();if(!over||ev.type==='pointercancel')return;
+  let key=over.dataset.key,idx=+over.dataset.idx;
+  if(!id)return insert(mk(type),key,idx);
+  const f=find(id);const hasCall=n=>n.t==='C'||[...(n.body||[]),...(n.els||[])].some(hasCall);
+  if(inFunc(key)&&hasCall(f.n))return say('招式裡面不能再叫自己喔!',true);
+  const target=listOf(key);if(target===f.a&&idx>f.i)idx--;f.a.splice(f.i,1);target.splice(idx,0,f.n);cursor={key,idx:idx+1};edited()};
+ addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end)})}
+
+/* ---------- 流程圖 ---------- */
+const DH=60,DW=156;
+const P=(d,arrow=true)=>`<path class="wire" d="${d}"${arrow?' marker-end="url(#ar)"':''}/>`;
+const T=(x,y,t)=>`<text class="tag" x="${x}" y="${y}">${t}</text>`;
+function shape(n,x,y,text,kind){const c=n?`style="--c:var(${COL[n.t]})" data-f="${n.id}"`:'';let s=`<g class="fn ${kind==='term'?'term':''}" ${c}>`;
+ if(kind==='dia')s+=`<polygon points="${x},${y} ${x+DW/2},${y+DH/2} ${x},${y+DH} ${x-DW/2},${y+DH/2}"/><text x="${x}" y="${y+DH/2}">${text}</text>`;
+ else{s+=`<rect x="${x-58}" y="${y}" width="116" height="36" rx="${kind==='term'?18:6}"/><text x="${x}" y="${y+18}">${text}</text>`;if(kind==='sub')s+=`<path d="M${x-49} ${y}v36M${x+49} ${y}v36" stroke="var(--func)" stroke-width="2"/>`}
+ return s+'</g>'}
+function layNode(n){
+ if(n.t==='N'||n.t==='U'){const b=laySeq(n.body),cx=Math.max(b.cx,DW/2)+26,right=Math.max(b.w-b.cx,DW/2)+30,W=cx+right,H=DH+24+b.h+44;
+  return{w:W,h:H,cx,draw(x,y){const c=x+cx,bot=y+DH+24+b.h;const u=n.t==='U';
+   return shape(n,c,y,u?'到終點了嗎?':`做滿 ${n.n} 次了嗎?`,'dia')+P(`M${c} ${y+DH}v22`)+b.draw(c-b.cx,y+DH+24)
+    +P(`M${c} ${bot}v12H${x+10}V${y+DH/2}H${c-DW/2-2}`)+P(`M${c+DW/2} ${y+DH/2}H${x+W-10}V${bot+28}H${c}v14`)
+    +T(c+6,y+DH+14,'還沒')+T(c+DW/2+2,y+DH/2-5,u?'到了':'滿了')}}}
+ if(n.t==='I'){const a=laySeq(n.body),b=laySeq(n.els),gap=Math.max(18,190-(a.w-a.cx)-b.cx),W=a.w+gap+b.w,ax=a.cx,bx=a.w+gap+b.cx,cx=(ax+bx)/2,m=Math.max(a.h,b.h),H=DH+22+m+32;
+  return{w:W,h:H,cx,draw(x,y){const c=x+cx,top=y+DH+22,join=top+m+14;
+   const branch=(l,px,side)=>P(`M${c+side*DW/2} ${y+DH/2}H${x+px}V${top}`)+l.draw(x+px-l.cx,top)+P(`M${x+px} ${top+l.h}V${join}H${c}`,false);
+   return shape(n,c,y,COND[n.c]+'?','dia')+branch(a,ax,-1)+branch(b,bx,1)+P(`M${c} ${join}V${y+H}`)+T(c-DW/2-14,y+DH/2-6,'是')+T(c+DW/2+2,y+DH/2-6,'否')}}}
+ const sub=n.t==='C';return{w:124,h:36,cx:62,draw:(x,y)=>shape(n,x+62,y,sub?'我的招式':NAME[n.t].slice(2),sub?'sub':'')}}
+function laySeq(a){if(!a.length)return{w:124,h:8,cx:62,draw:(x,y)=>P(`M${x+62} ${y}v8`,false)};
+ const L=a.map(layNode),cx=Math.max(...L.map(l=>l.cx)),w=cx+Math.max(...L.map(l=>l.w-l.cx)),h=L.reduce((s,l)=>s+l.h,0)+24*(L.length-1);
+ return{w,h,cx,draw(x,y){let s='',yy=y;L.forEach((l,i)=>{if(i){s+=P(`M${x+cx} ${yy}v22`);yy+=24}s+=l.draw(x+cx-l.cx,yy);yy+=l.h});return s}}}
+function renderFlow(){const chart=(a,start,end,color)=>{const b=laySeq(a),cx=Math.max(b.cx,62),W=cx+Math.max(b.w-b.cx,62),H=36+24+b.h+24+36;
+  const s=shape(null,cx,2,start,'term')+P(`M${cx} 38v20`)+b.draw(cx-b.cx,60)+P(`M${cx} ${60+b.h}v20`)+shape(null,cx,60+b.h+22,end,'term');
+  return `<svg style="width:100%;max-width:${W}px;min-width:${W*.75}px;height:auto" viewBox="0 0 ${W} ${H+4}"><defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#7b93ad"/></marker></defs>${s}</svg>`};
+ let h=chart(main,'開始','結束');if(lv.use.includes('C'))h+=`<h2 style="margin-top:14px">⭐ 我的招式</h2>`+chart(func,'招式開始','回主程式');$('#flow').innerHTML=h}
+
+/* ---------- 執行 ---------- */
+let ac;
+function tone(f,d=.09){if(!sound)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function say(t,bad){const s=$('#say');s.textContent=t;s.classList.toggle('bad',!!bad)}
+function mark(id,cls='on'){document.querySelectorAll('.on,.err').forEach(e=>e.classList.remove('on','err'));if(!id)return;
+ const b=$(`.blk[data-id="${id}"]`);b&&b.classList.add(cls);const f=$(`[data-f="${id}"]`);if(f){f.classList.add('on');const box=$('#flow'),r=f.getBoundingClientRect(),o=box.getBoundingClientRect();box.scrollTop+=r.top-o.top-o.height/2;box.scrollLeft+=r.left+r.width/2-o.left-o.width/2}}
+function stop(){playing=false;clearTimeout(timer);runId++;$('#run').textContent='▶ 執行'}
+function reset(){stop();it=null;guessing=null;w=world(lv);renderBoard();mark(0);say(lv.use.includes('I')&&cur>=0?'判斷積木可以選:前面、左邊或右邊有路。':'準備好了!把積木排好,按「執行」。')}
+function begin(mode){if(!size(main)){say('主程式還是空的,先從積木箱拿積木吧!',true);return false}
+ if(lv.limit&&size(main)+size(func)>lv.limit){say(`積木太多了!這一關最多 ${lv.limit} 個。想想哪裡可以重複。`,true);return false}
+ reset();
+ if(needGuess()){guessing={mode};renderBoard();say('🔮 先猜猜看:程式跑完,波波會停在哪一格?點地圖上的那一格。');$('#board').scrollIntoView({block:'nearest'});return false}
+ it=interpret(main,func,w);return true}
+function step(){if(!it&&!begin('step')){stop();return false}
+ const {value:v,done}=it.next();if(done){finish(v);return false}
+ mark(v.id);
+ if(v.say)say(v.say);
+ if(v.moved){placeBot();tone(v.bat?880:330);if(v.bat){renderBoard();say('撿到電池!🔋')}}
+ if(v.bump){const b=$('#bot');b.classList.add('bump');tone(120,.3)}
+ if(v.moved&&won(w)&&!playing){finish(it.next().value);return false}
+ return true}
+function finish(r){const last=document.querySelector('.blk.on');const id=last&&+last.dataset.id;it=null;stop();const g=judge(r);
+ if(r==='win')return cur<=-10?tutWin():win(g);
+ if(r==='bump'){mark(id,'err');return say(g+'哎呀,撞到了!紅框的積木是出問題的地方,檢查它和它前面那幾個。',true)}
+ if(r==='limit'){mark(0);return say('波波走到頭暈了!這個迴圈停不下來,改一改吧。',true)}
+ mark(0);say(g+(home(w)?`到家了,可是還有 ${w.need-w.got.size} 顆電池沒撿。`:'程式做完了,還沒到家。再加幾個積木或改一改!'),true)}
+/* ---------- 先猜再跑 ---------- */
+const PRED=new Set([2,3,4,6,9,12]);
+let guess=null,guessing=null,predictAll=false;
+const stateKey=()=>cur+':'+ser(main)+'/'+ser(func);
+const needGuess=()=>!T_&&(cur>=0&&PRED.has(cur)||predictAll&&cur>=-1)&&guess?.key!==stateKey();
+function makeGuess(x,y){if(w.g[y][x]==='#')return say('草叢走不進去喔,換一格猜猜看。');
+ const mode=guessing.mode;guessing=null;guess={key:stateKey(),x,y};renderBoard();tone(600);say('記下你的猜測了!看看波波會不會停在那裡。');
+ if(mode==='run')play();else step()}
+function judge(r){if(!guess||guess.judged||guess.key!==stateKey()||r==='limit')return'';guess.judged=true;
+ return w.x===guess.x&&w.y===guess.y?'🔮 你猜對了!':'🔮 波波停的地方和你猜的不一樣,用「走一步」找找看從哪裡開始不同。'}
+$('#pred').onclick=e=>{predictAll=!predictAll;e.target.textContent='🔮 每關都先猜:'+(predictAll?'開':'關');e.target.setAttribute('aria-pressed',predictAll);reset()};
+function play(){if(playing){stop();say('暫停中。按「執行」繼續。');return}
+ if(!it&&!begin('run'))return;playing=true;$('#run').textContent='⏸ 暫停';if(innerWidth<760)$('#board').scrollIntoView({block:'start'});const me=runId;
+ const loop=()=>{if(me!==runId)return;if(step())timer=setTimeout(loop,speed)};timer=setTimeout(loop,150)}
+$('#run').onclick=play;
+$('#step').onclick=()=>{if(playing)stop();step()};
+$('#reset').onclick=reset;
+document.querySelectorAll('[data-s]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.s===speed);b.onclick=()=>{speed=+b.dataset.s;document.querySelectorAll('[data-s]').forEach(c=>c.setAttribute('aria-pressed',c===b))}});
+
+function modal(html,buttons){const d=$('#dlg');d.innerHTML=html+'<div class="row"></div>';buttons.forEach(([t,fn])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{d.close();fn&&fn()};d.querySelector('.row').append(b)});d.showModal()}
+function win(g){const n=size(main)+size(func),par=cur<0?n:size(parse(lv.sol))+size(parse(lv.func));const s=n<=par?3:n<=par+3?2:1;
+ if(cur>=0){store.stars[cur]=Math.max(s,store.stars[cur]||0);save();renderMap()}
+ say('成功了!🎉');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.2),i*130));
+ const next=cur>=0&&cur<LEVELS.length-1;
+ modal(`<h3>${cur===LEVELS.length-1?'🏆 恭喜成為小小程式設計師!':'🎉 過關了!'}</h3>${cur<0?'':`<div class="big">${[0,1,2].map(i=>`<i>${i<s?'★':'☆'}</i>`).join('')}</div>`}<p style="text-align:center">你學到了:${lv.learn}</p>${g?`<p style="text-align:center">${g}</p>`:''}${s<3?`<p style="text-align:center">挑戰 3 顆星:只用 ${par} 個積木做做看!</p>`:''}`,
+  [['再玩一次',reset],...(next?[['下一關 ➜',()=>load(cur+1)]]:cur===LEVELS.length-1?[['去自由創作 🎨',()=>load(-1)]]:[])])}
+$('#hint').onclick=()=>{const t=lv.hints[Math.min(hintI,lv.hints.length-1)];hintI++;say('💡 '+t);$('#say').scrollIntoView({block:'nearest'})};
+$('#read').onclick=()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lv.text);u.lang='zh-TW';u.rate=.9;speechSynthesis.speak(u)}catch(e){say('這台裝置不能朗讀,請大人幫忙念。')}};
+$('#snd').onclick=e=>{sound=!sound;e.target.textContent=sound?'🔔 音效開':'🔕 音效關';e.target.setAttribute('aria-pressed',sound)};
+$('#guide').onclick=()=>modal(`<h3>教學指南</h3><p>適合國小中、高年級自己玩;低年級建議大人陪同玩前五關。</p><ol>
+<li><b>順序</b>(1–3 關):指令由上到下執行。可以先讓孩子當「機器人」,照口令在地板格子上走。</li>
+<li><b>除錯</b>(4–5 關):先預測、再執行、比對哪裡不一樣。</li>
+<li><b>重複</b>(6–8 關):請孩子說出「哪一段一直出現」。</li>
+<li><b>條件</b>(9–11 關):指著流程圖的菱形問「現在答案是是還是否?」</li>
+<li><b>自訂積木</b>(12–14 關):把大任務拆成小任務。</li></ol><p><b>先猜再跑:</b>第 3、4、5、7、10、13 關會先請孩子點出波波停在哪裡。右上角可以開成每關都猜。</p><p><b>跟我學:</b>跟著做 → 少提示 → 自己做,請照孩子的狀況往下一階。</p><p>建議提問:「你覺得波波會停在哪裡?」先猜,再按「走一步」驗證。</p><p>星星和積木只存在這台裝置的瀏覽器裡。</p>`,[['知道了'],['清除學習紀錄',()=>{store={stars:{},code:{}};save();load(0)}]]);
+
+/* ---------- 自動引導 ---------- */
+const ser=a=>a.map(n=>n.t+(n.t==='N'?n.n:'')+(n.t==='I'?n.c:'')+(n.body?'('+ser(n.body)+(n.els?'|'+ser(n.els):'')+')':'')).join('');
+const pal=t=>()=>$('#palette .'+t);
+const blockAt=i=>document.querySelectorAll('#code .zone > div > .blk')[i];
+const q=s=>()=>$(s);
+const TUTS=[
+{icon:'🚶',name:'出發回家',w:-1,d:1,map:['S..#','##.#','##G#'],use:'FLR',hints:['前進、前進、右轉、前進、前進。'],learn:'照順序排積木,波波就照順序做。',
+ text:'學會放積木、走一步和執行。',steps:[
+ {goal:'這次提示變少了。先看清楚我面向哪裡、房子在哪裡。',say:'哈囉!我是波波。黃色箭頭是我的臉朝向的方向。請幫我走到房子 🏠。',at:q('#board'),ok:1},
+ {goal:'讓我往前走一格。',say:'點一下藍色的「前進」積木。',at:pal('F'),expect:'F'},
+ {goal:'到轉角還差一格。',say:'很好!房子還很遠,再點一次「前進」。',at:pal('F'),expect:'FF'},
+ {goal:'一次做一個積木,看看我走到哪裡(兩步)。',say:'來看看程式怎麼跑。按「走一步」兩次,一次做一個積木。',at:q('#step'),presses:2},
+ {goal:'我要改成面向下面。',say:'我走到轉角了!面向要往下,所以點「右轉」。放新積木時,我會先回到起點。',at:pal('R'),expect:'FFR'},
+ {goal:'往房子走一格。',say:'轉彎只是轉身,還要再走。點「前進」。',at:pal('F'),expect:'FFRF'},
+ {goal:'再走一格就到家。',say:'再點一次「前進」。',at:pal('F'),expect:'FFRFF'},
+ {goal:'讓程式從頭跑到尾。',say:'程式排好了!按綠色的「執行」,看我回家。',at:q('#run'),run:1}]},
+{icon:'🐞',name:'抓蟲偵探',w:-1,d:0,map:['..G','.##','S##'],use:'FLR',start:'FFLFF',hints:['第 3 個積木要換成「右轉」。'],learn:'除錯三步驟:一步一步看、找出錯的地方、修好再試。',
+ text:'找出程式裡的錯誤並修好。',steps:[
+ {goal:'這個程式裡有一個錯誤,請你找出來。',say:'偵探你好!這個程式已經寫好了,可是裡面躲著一隻蟲(錯誤)。我們來抓它。',at:q('#code .zone'),ok:1},
+ {goal:'一步一步看前三個積木。',say:'按「走一步」三次。仔細看我面向哪裡。',at:q('#step'),presses:3},
+ {goal:'想一想:哪個積木讓我走錯?',say:'房子在右邊,我卻轉向左邊了!蟲就是第 3 個積木「左轉」。',at:()=>blockAt(2),ok:1},
+ {goal:'把錯的積木拿掉。',say:'按「左轉」積木上的 ✕,把它刪掉。',at:()=>blockAt(2)?.querySelector('.x'),expect:'FFFF'},
+ {goal:'在原來的位置放上正確的積木。',say:'在剛才的位置放上正確的積木:點「右轉」。',at:pal('R'),expect:'FFRFF',cur:()=>({key:'main',idx:2})},
+ {goal:'檢查修好了沒有。',say:'修好了嗎?按「執行」檢查看看。',at:q('#run'),run:1}]},
+{icon:'🔁',name:'迴圈魔法',w:-1,d:1,map:['S.###','#..##','##*.#','###..','####G'],use:'FLRN',hints:['重複 4 次:前進、右轉、前進、左轉。'],learn:'找到重複的規律,用迴圈就能少放很多積木。',
+ text:'用「重複」走完長長的樓梯。',steps:[
+ {goal:'找找看:樓梯哪一段一直重複?有幾階?',say:'好長的樓梯!一共 4 階,每一階走法都一樣。用「重複」最省力。',at:q('#board'),ok:1},
+ {goal:'放一個能「做很多次」的積木。',say:'把橘色的「重複」拖到主程式裡(用點的也可以)。',at:pal('N'),expect:'N3()',also:q('#code .zone .dz')},
+ {goal:'讓次數和樓梯的階數一樣。',say:'樓梯有 4 階。點「3 次」的選單,改成「4 次」。',at:q('#code .head select'),expect:'N4()'},
+ {goal:'在迴圈裡拼出一階。第一個動作是什麼?',say:'接著把「一階」放進重複的肚子裡。先點「前進」。',at:pal('F'),expect:'N4(F)',inside:1},
+ {goal:'接著要面向下面。',say:'點「右轉」。',at:pal('R'),expect:'N4(FR)',inside:1},
+ {goal:'往下走一格。',say:'點「前進」。',at:pal('F'),expect:'N4(FRF)',inside:1},
+ {goal:'把臉轉回原來的方向。',say:'點「左轉」,把臉轉回來。一階完成!',at:pal('L'),expect:'N4(FRFL)',inside:1},
+ {goal:'看流程圖:什麼時候會離開迴圈?',say:'看看流程圖:菱形會問「做滿 4 次了嗎?」,還沒就繞回去再做。',at:q('#flowPanel'),ok:1},
+ {goal:'走五步,看流程圖哪裡亮起來。',say:'按「走一步」五次,觀察流程圖哪裡亮起來。',at:q('#step'),presses:5},
+ {goal:'走完剩下的樓梯。',say:'太棒了!按「執行」讓我走完剩下的樓梯。',at:q('#run'),run:1}]},
+{icon:'❓',name:'會做決定',w:-1,d:1,map:['S...','###.','###.','G...'],use:'FRUI',hints:['重複直到終點,裡面放:如果前面有路就前進,否則右轉。'],learn:'「如果…否則」讓波波自己看路做決定,同一段程式可以應付不同情況。',
+ text:'教波波自己判斷什麼時候轉彎。',steps:[
+ {say:'這條路要轉兩次彎。我們教波波自己看路、自己決定!',goal:'看看哪些地方需要轉彎,轉哪一邊。',at:q('#board'),ok:1},
+ {say:'放上「重複直到終點」。',goal:'讓波波一直做,到家才停。',at:pal('U'),expect:'U()'},
+ {say:'在迴圈裡放「如果…否則」。',goal:'每一次都要先看路,再決定怎麼做。',at:pal('I'),expect:'U(If(|))',cur:()=>({key:main[0].id+':body',idx:0})},
+ {say:'「是」的下面:前面有路要做什麼?點「前進」。',goal:'前面有路的時候要做什麼?',at:pal('F'),expect:'U(If(F|))',cur:()=>({key:main[0].body[0].id+':body',idx:0})},
+ {say:'換另一邊。點「否則」下面的橫線。',goal:'選好「沒有路」時放積木的位置。',at:()=>$(`#code .dz[data-key="${main[0].body[0].id}:els"]`),done:()=>cursor.key===main[0].body[0].id+':els'},
+ {say:'前面沒有路時要轉彎。點「右轉」。',goal:'沒有路的時候要做什麼?',at:pal('R'),expect:'U(If(F|R))',cur:()=>({key:main[0].body[0].id+':els',idx:0})},
+ {say:'看流程圖的兩個菱形:一個問「到了沒」,一個問「前面有路嗎」。',goal:'找出流程圖裡的兩個問題。',at:q('#flowPanel'),ok:1},
+ {say:'按「走一步」五次,看波波回答「有」還是「沒有」。',goal:'走五步,注意波波怎麼回答。',at:q('#step'),presses:5},
+ {say:'按「執行」,讓波波自己走回家。',goal:'讓波波自己走完。',at:q('#run'),run:1}]},
+{icon:'⭐',name:'發明招式',w:-1,d:1,map:['S.##','#..#','##..','###G'],use:'FLRC',hints:['招式:前進、右轉、前進、左轉。主程式放 3 次招式。'],learn:'把一組步驟取名字叫做「函式」,做一次,可以用很多次。',
+ text:'自己發明一個新積木。',steps:[
+ {say:'這裡有 3 階一樣的樓梯。我們把「走一階」變成一個新招式!',goal:'數一數有幾階,每階怎麼走。',at:q('#board'),ok:1},
+ {say:'先點「我的招式」框裡的橫線。',goal:'選好要在哪裡發明招式。',at:q('#code .dz[data-key="func"]'),done:()=>cursor.key==='func'},
+ {say:'招式第一步:「前進」。',goal:'拼出走一階的第一個動作。',at:pal('F'),expect:'/F',cur:()=>({key:'func',idx:func.length})},
+ {say:'第二步:「右轉」。',goal:'接著要面向下面。',at:pal('R'),expect:'/FR',cur:()=>({key:'func',idx:func.length})},
+ {say:'第三步:「前進」。',goal:'往下走一格。',at:pal('F'),expect:'/FRF',cur:()=>({key:'func',idx:func.length})},
+ {say:'第四步:「左轉」。招式完成!',goal:'把臉轉回原來的方向。',at:pal('L'),expect:'/FRFL',cur:()=>({key:'func',idx:func.length})},
+ {say:'招式做好了還不會動。點「主程式」框裡的橫線。',goal:'回到程式開始的地方。',at:q('#code .dz[data-key="main"]'),done:()=>cursor.key==='main'},
+ {say:'點「我的招式」,叫它做第 1 次。',goal:'使用你發明的招式。',at:pal('C'),expect:'C/FRFL'},
+ {say:'第 2 次。',goal:'還有幾階?繼續。',at:pal('C'),expect:'CC/FRFL'},
+ {say:'第 3 次。',goal:'最後一階。',at:pal('C'),expect:'CCC/FRFL'},
+ {say:'按「執行」。注意看:每次叫招式,下面的招式流程圖就會亮起來。',goal:'執行並觀察招式怎麼被呼叫。',at:q('#run'),run:1}]}
+];
+let T_=null,marked=[],idle;
+const STAGE=['跟著做','少提示','自己做'];
+function startTut(k,stage=0){load(-10-k);const solo=stage===2;document.body.classList.toggle('guided',!solo);
+ if(solo){say('這次自己做做看!忘了可以按「提示」。');return}
+ T_={k,stage,i:0,n:0,base:'/'};$('#map').hidden=true;$('#hint').hidden=true;tutShow()}
+function endCoach(){clearTimeout(idle);T_=null;clearMarks();$('#coach').hidden=true;$('#map').hidden=false;$('#hint').hidden=false;document.body.classList.remove('guided')}
+function clearMarks(){marked.forEach(e=>e.classList.remove('tg'));marked=[];$('#finger').hidden=true}
+const step_=()=>TUTS[T_.k].steps[T_.i];
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-TW';u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
+const code_=()=>ser(main)+'/'+ser(func);
+function reveal(){if(T_){T_.reveal=true;tutSync()}}
+function tutShow(){const st=step_(),c=$('#coach');T_.n=0;T_.base=code_();T_.lock=false;
+ T_.reveal=T_.stage===0;clearTimeout(idle);if(!T_.reveal&&!st.ok)idle=setTimeout(reveal,10000);
+ const text=T_.stage?st.goal:st.say;
+ if(st.inside){cursor={key:main[0].id+':body',idx:main[0].body.length}}
+ else if(st.cur)cursor=st.cur();
+ else if(st.expect||st.done)cursor={key:'main',idx:main.length};
+ c.hidden=false;c.innerHTML=`<p><small>${TUTS[T_.k].name} · ${STAGE[T_.stage]} · 第 ${T_.i+1} / ${TUTS[T_.k].steps.length} 步${T_.stage?' · 卡住 10 秒會出現手指':''}</small>${text}</p>`;
+ const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;c.append(b)};
+ btn('🔊 念給我聽',()=>speak(text));if(st.ok)btn('知道了 ➜',tutNext);btn('✕ 離開',()=>{const k=T_.k;load(0);say('已離開引導,隨時可以從「跟我學」回來。')});
+ renderCode();
+ setTimeout(()=>{if(!T_)return;const e=step_().at();e&&e.scrollIntoView({block:'center',behavior:'instant'});tutSync()},30)}
+function tutNext(){if(!T_)return;tone(700);T_.i++;tutShow()}
+function tutSync(){if(!T_)return;const st=step_();
+ if(st.done&&st.done())return tutNext();
+ const now=code_(),want=st.expect&&(st.expect.includes('/')?st.expect:st.expect+'/');
+ if(now===want)return tutNext();
+ if(st.expect&&now!==T_.base){const[m,f]=T_.base.split('/');main=parse(m);func=parse(f);edited();tutShow();reveal();say('差一點!照著手指指的地方做做看。',true);return}
+ clearMarks();const e=st.at();if(!e||!T_.reveal&&!st.ok)return;e.classList.add('tg');marked=[e];tutFinger()}
+function tutFinger(){const f=$('#finger');if(!T_||!marked[0])return f.hidden=true;const st=step_(),r=marked[0].getBoundingClientRect();
+ f.hidden=!!st.ok||r.bottom<0||r.top>innerHeight;f.style.left=Math.min(r.left+r.width/2-16,innerWidth-44)+'px';f.style.top=r.bottom-6+'px'}
+addEventListener('scroll',tutFinger,true);addEventListener('resize',tutFinger);
+/* 引導中只開放目前這一步要按的地方 */
+function gate(e){if(!T_||e.target.closest('#coach,#dlg,#snd,#read,.speed'))return;const st=step_(),a=st.at();
+ if(!T_.lock&&!st.ok&&(a&&a.contains(e.target)||T_.stage&&st.expect&&e.target.closest('#palette,#code')))return;
+ e.preventDefault();e.stopPropagation();if(e.type==='click'){if(!st.ok)reveal();const c=$('#coach');c.classList.remove('nope');void c.offsetWidth;c.classList.add('nope')}}
+document.addEventListener('pointerdown',gate,true);document.addEventListener('click',gate,true);
+$('#step').addEventListener('click',()=>{if(!T_)return;const st=step_();const t=T_;if(st.presses&&++t.n===st.presses){t.lock=true;setTimeout(()=>{if(T_===t){t.lock=false;tutNext()}},speed)}});
+function tutWin(){const k=-10-cur,stage=T_?T_.stage:2;endCoach();store.tut=store.tut||{};store.tut[['','h','s'][stage]+k]=1;save();renderMap();
+ say('成功了!🎉');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.2),i*130));
+ const nx=k<TUTS.length-1?['下一個引導 ➜',()=>startTut(k+1)]:['開始闖關 ➜',()=>load(0)];
+ modal(`<h3>${['🎉 跟著做完成!','👏 少提示也做到了!','🌟 你自己做到了!'][stage]}</h3><p style="text-align:center">你學到了:${TUTS[k].learn}</p>${stage<2?'<p style="text-align:center">接下來提示會少一點,你可以的!</p>':''}`,
+  stage<2?[[`挑戰「${STAGE[stage+1]}」`,()=>startTut(k,stage+1)],['再做一次',()=>startTut(k,stage)],nx]:[['再練一次',()=>startTut(k,2)],nx])}
+function pickStage(k){if(!store.tut?.[k])return startTut(k);
+ modal(`<h3>${TUTS[k].icon} ${TUTS[k].name}</h3><p style="text-align:center">✓ 跟著做 → ◎ 少提示 → ★ 自己做</p>`,STAGE.map((n,i)=>[n,()=>startTut(k,i)]))}
+function chooser(){modal('<h3>🧭 跟我學</h3><p style="text-align:center">波波會一步一步帶你操作。第一次玩,建議從 1 開始。</p>',[...TUTS.map((t,k)=>[`${t.icon} ${k+1}. ${t.name}`,()=>setTimeout(()=>pickStage(k))]),['自己闖關',()=>{}]])}
+$('#learn').onclick=()=>{stop();chooser()};
+
+const first=LEVELS.findIndex((_,i)=>!store.stars[i]);
+load(first<0?0:first);
+if(!store.tut&&!Object.keys(store.stars).length)chooser();
+</script>
+</body>
+</html>
