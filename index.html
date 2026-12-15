@@ -49,7 +49,19 @@ main{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .speed{display:flex;gap:6px;margin-top:8px;align-items:center;font-size:.9rem;color:var(--soft);flex-wrap:wrap}
 .speed button{padding:2px 10px}
 .speed button[aria-pressed=true]{background:var(--sun);border-color:var(--ink);color:var(--ink)}
-#palette{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:10px;border-bottom:2px dashed var(--line);margin-bottom:8px}
+#palette{display:flex;flex-wrap:wrap;gap:8px}
+#box{border:3px solid var(--sun);background:#fffbe8;border-radius:16px;padding:8px 10px 14px;margin-bottom:8px}
+#box h2,.zone>h2,.s3{color:var(--ink);font-size:1.15rem;margin:0}
+h2 b{font-weight:400;background:var(--ink);color:#fff;border-radius:50%;display:inline-block;width:1.5em;height:1.5em;line-height:1.5em;text-align:center;font-size:.85em}
+.how{margin:2px 0 8px;font-size:.9rem;color:var(--soft)}
+.here{display:none;margin:0 0 8px;font-size:1.2rem;color:#c2410c}
+.pal{position:relative}
+#box.look{animation:look .6s 6 alternate;border-color:#ff5a36}
+#box.look .here{display:block}
+#box.look .pal:first-child::after{content:"👆";position:absolute;left:50%;top:70%;font-size:2.2rem;line-height:1;pointer-events:none;z-index:5;animation:tap .6s infinite alternate}
+@keyframes look{to{box-shadow:0 0 0 8px rgba(255,90,54,.45)}}
+.empty{margin:4px 0;padding:8px 10px;font-size:.95rem;color:var(--soft);border:2px dashed var(--line);border-radius:10px;background:#fff}
+.s3{margin:0 0 6px}
 .pal,.head{touch-action:none;user-select:none;-webkit-user-select:none;background:var(--c);color:#fff;border:0;border-radius:12px;box-shadow:0 4px 0 rgba(0,0,0,.22)}
 .pal{padding:8px 14px;min-height:46px}
 .F{--c:var(--move)}.L,.R{--c:var(--turn)}.N,.U{--c:var(--loop)}.I{--c:var(--cond)}.C{--c:var(--func)}
@@ -120,11 +132,12 @@ body.guided{padding-bottom:210px}
   <div id="tools" hidden></div>
   <svg id="board" role="img" aria-label="機器人地圖"></svg>
   <div id="say" role="status" aria-live="polite"></div>
+  <h2 class="s3"><b>③</b> 排好積木後,按「執行」</h2>
   <div class="ctrl"><button id="run">▶ 執行</button><button id="step">👣 走一步</button><button id="reset">↺ 回起點</button></div>
   <div class="speed">速度 <button data-s="800">🐢 慢</button><button data-s="450">🚶 中</button><button data-s="200">🐇 快</button></div>
  </section>
  <section class="panel" aria-label="積木程式">
-  <h2>積木箱 · 點一下或拖過去,點橫線可換位置</h2><div id="palette"></div>
+  <div id="box"><h2><b>①</b> 🧰 積木箱</h2><p class="how">點一下積木,它就會放進下面的程式(也可以用拖的)</p><p class="here" aria-hidden="true">👇 積木在這裡,點一個!</p><div id="palette"></div></div>
   <div id="code"></div>
   <div id="count"></div>
  </section>
@@ -259,11 +272,12 @@ function renderList(a,key){const box=document.createElement('div');
    part('body',n.t==='I'?'✔ 是:':'');if(n.t==='I')part('els','✘ 否則:')}
   box.append(d,dz(i+1))});
  return box}
-function renderCode(){const pal=$('#palette');pal.innerHTML='';
+function renderCode(){if(size(main))$('#box').classList.remove('look');const pal=$('#palette');pal.innerHTML='';
  [...lv.use].forEach(t=>{const b=document.createElement('button');b.className='pal '+t;b.textContent=NAME[t];drag(b,t);b.onclick=e=>{if(e.detail===0)add(t)};pal.append(b)});
  const code=$('#code');code.innerHTML='';
- const zone=(title,a,key)=>{const z=document.createElement('div');z.className='zone';z.innerHTML=`<h2>${title}</h2>`;z.append(renderList(a,key));code.append(z)};
- zone('▶ 主程式(從這裡開始)',main,'main');if(lv.use.includes('C'))zone('⭐ 我的招式',func,'func');
+ const zone=(title,a,key)=>{const z=document.createElement('div');z.className='zone';z.innerHTML=`<h2>${title}</h2>`;z.append(renderList(a,key));
+  if(!a.length){const p=document.createElement('p');p.className='empty';p.textContent=key==='main'?'這裡還是空的。請點上面「① 積木箱」裡的積木。':'招式還是空的。先點這個框裡的橫線,再點「① 積木箱」的積木。';z.append(p)}code.append(z)};
+ zone('<b>②</b> 主程式(從這裡開始)',main,'main');if(lv.use.includes('C'))zone('⭐ 我的招式',func,'func');
  const n=size(main)+size(func);
  $('#count').innerHTML=`<span>用了 ${n} 個積木${lv.limit?`(最多 ${lv.limit} 個)`:''}</span>`;
  const c=document.createElement('button');c.textContent=lv.start?'🧹 還原題目':'🗑 全部清掉';c.onclick=()=>{main=parse(lv.start);func=[];cursor={key:'main',idx:main.length};edited()};$('#count').append(c);
@@ -322,7 +336,9 @@ function mark(id,cls='on'){document.querySelectorAll('.on,.err').forEach(e=>e.cl
  const b=$(`.blk[data-id="${id}"]`);b&&b.classList.add(cls);const f=$(`[data-f="${id}"]`);if(f){f.classList.add('on');const box=$('#flow'),r=f.getBoundingClientRect(),o=box.getBoundingClientRect();box.scrollTop+=r.top-o.top-o.height/2;box.scrollLeft+=r.left+r.width/2-o.left-o.width/2}}
 function stop(){playing=false;clearTimeout(timer);runId++;$('#run').textContent='▶ 執行'}
 function reset(){stop();it=null;guessing=null;w=world(lv);renderBoard();mark(0);say(lv.use.includes('I')&&cur>=0?'判斷積木可以選:前面、左邊或右邊有路。':'準備好了!把積木排好,按「執行」。')}
-function begin(mode){if(!size(main)){say('主程式還是空的,先從積木箱拿積木吧!',true);return false}
+function showBox(){const b=$('#box');b.classList.remove('look');void b.offsetWidth;b.classList.add('look');b.scrollIntoView({block:'center'});clearTimeout(boxT);boxT=setTimeout(()=>b.classList.remove('look'),8000)}
+let boxT;
+function begin(mode){if(!size(main)){say('主程式還是空的!請點「① 積木箱」(黃色框)裡的積木,例如「前進」。',true);showBox();return false}
  if(lv.limit&&size(main)+size(func)>lv.limit){say(`積木太多了!這一關最多 ${lv.limit} 個。想想哪裡可以重複。`,true);return false}
  reset();
  if(needGuess()){guessing={mode};renderBoard();say('🔮 先猜猜看:程式跑完,波波會停在哪一格?點地圖上的那一格。');$('#board').scrollIntoView({block:'nearest'});return false}
