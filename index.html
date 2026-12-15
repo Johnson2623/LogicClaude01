@@ -103,6 +103,11 @@ dialog li{margin-bottom:6px}
 #pred[aria-pressed=true]{background:var(--sun);border-color:var(--ink)}
 #tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 #tools button[aria-pressed=true]{background:var(--sun);border-color:var(--ink)}
+#nojs{background:#ffeced;border:3px solid var(--bad);border-radius:14px;padding:10px 14px}
+#start{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--card);border:3px solid var(--go);border-radius:18px;padding:8px 14px;margin-top:10px}
+#start p{margin:0;flex:1 1 300px}#start strong{font-weight:400;font-size:1.2rem}#start span{white-space:nowrap}
+#demo{background:var(--go);border-color:#14703c;color:#fff;font-size:1.15rem;min-height:48px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);z-index:40;background:#c2410c;color:#fff;padding:10px 18px;border-radius:14px;width:max-content;max-width:calc(100vw - 32px);font-size:1.15rem;pointer-events:none}
 #coach{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--ink);color:#fff;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center}
 #coach p{margin:0;flex:1 1 280px;max-width:720px;font-size:1.15rem}
 #coach button{color:var(--ink)}
@@ -124,6 +129,8 @@ body.guided{padding-bottom:210px}
  <button id="pred" aria-pressed="false">🔮 每關都先猜:關</button>
  <button id="learn">🧭 跟我學</button>
  <button id="guide">👩‍🏫 給老師和家長</button></header>
+<p id="nojs">⚠️ 看得到這行字,代表程式沒有啟動,所以按了不會有反應。請先把 zip 解壓縮,再用 Chrome、Edge 或 Safari 打開 index.html(不要用壓縮檔或檔案預覽開啟)。</p>
+<div id="start"><p><strong>怎麼開始?</strong> <span>① 點積木</span> ➜ <span>② 積木排進主程式</span> ➜ <span>③ 按「執行」</span></p><button id="demo">▶ 看示範(自動做一遍給你看)</button></div>
 <nav id="map" aria-label="關卡地圖"></nav>
 <div class="mission"><p id="goalText"></p>
  <button id="read">🔊 念給我聽</button><button id="hint">💡 提示</button></div>
@@ -145,6 +152,7 @@ body.guided{padding-bottom:210px}
 </main>
 </div>
 <div id="coach" role="region" aria-label="引導教練" hidden></div><div id="finger" aria-hidden="true" hidden>👆</div>
+<div id="toast" role="alert" hidden></div>
 <dialog id="dlg"></dialog>
 
 <script>
@@ -207,7 +215,7 @@ try{Object.assign(store,JSON.parse(localStorage.getItem('bobo')||'{}'))}catch(e)
 const save=()=>{try{localStorage.setItem('bobo',JSON.stringify(store))}catch(e){}};
 let cur=0,lv,w,main=[],func=[],cursor={key:'main',idx:0},it=null,playing=false,timer=null,speed=450,hintI=0,sound=true,tool='#',runId=0;
 
-function load(i){endCoach();guess=null;cur=i;lv=i<=-10?TUTS[-10-i]:i<0?FREE:LEVELS[i];hintI=0;
+function load(i){endCoach();guess=null;$('#box').classList.remove('look');cur=i;lv=i<=-10?TUTS[-10-i]:i<0?FREE:LEVELS[i];hintI=0;
  const s=i<=-10?null:store.code[i];
  if(s){main=s.main;func=s.func;const max=a=>a.forEach(n=>{uid=Math.max(uid,n.id+1);max(n.body||[]);max(n.els||[])});max(main);max(func);if(i<0&&s.map)FREE.map=s.map}
  else{main=parse(lv.start);func=[]}
@@ -273,7 +281,7 @@ function renderList(a,key){const box=document.createElement('div');
   box.append(d,dz(i+1))});
  return box}
 function renderCode(){if(size(main))$('#box').classList.remove('look');const pal=$('#palette');pal.innerHTML='';
- [...lv.use].forEach(t=>{const b=document.createElement('button');b.className='pal '+t;b.textContent=NAME[t];drag(b,t);b.onclick=e=>{if(e.detail===0)add(t)};pal.append(b)});
+ [...lv.use].forEach(t=>{const b=document.createElement('button');b.className='pal '+t;b.textContent=NAME[t];drag(b,t);b.onclick=()=>{if(!b.dragged)add(t)};pal.append(b)});
  const code=$('#code');code.innerHTML='';
  const zone=(title,a,key)=>{const z=document.createElement('div');z.className='zone';z.innerHTML=`<h2>${title}</h2>`;z.append(renderList(a,key));
   if(!a.length){const p=document.createElement('p');p.className='empty';p.textContent=key==='main'?'這裡還是空的。請點上面「① 積木箱」裡的積木。':'招式還是空的。先點這個框裡的橫線,再點「① 積木箱」的積木。';z.append(p)}code.append(z)};
@@ -292,7 +300,8 @@ function drag(el,type,id){el.addEventListener('pointerdown',e=>{if(e.button||e.t
   let best=null,bd=60;document.querySelectorAll('#code .dz').forEach(z=>{if(id&&el.parentElement.contains(z))return;const r=z.getBoundingClientRect();const d=Math.hypot(Math.max(r.left-ev.clientX,0,ev.clientX-r.right),ev.clientY-(r.top+r.height/2));if(d<bd){bd=d;best=z}});
   if(best!==over){over&&over.classList.remove('over');over=best;over&&over.classList.add('over')}};
  const end=ev=>{removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
-  if(!ghost){if(ev.type==='pointerup'){if(!id)add(type);else{const f=find(id);const z=el.parentElement.nextElementSibling;cursor={key:z.dataset.key,idx:f.i+1};renderCode()}}return}
+  if(!ghost){if(ev.type==='pointerup'){if(id){const f=find(id);const z=el.parentElement.nextElementSibling;cursor={key:z.dataset.key,idx:f.i+1};renderCode()}}return}
+  el.dragged=true;setTimeout(()=>el.dragged=false,50);
   ghost.remove();if(!over||ev.type==='pointercancel')return;
   let key=over.dataset.key,idx=+over.dataset.idx;
   if(!id)return insert(mk(type),key,idx);
@@ -457,8 +466,8 @@ let T_=null,marked=[],idle;
 const STAGE=['跟著做','少提示','自己做'];
 function startTut(k,stage=0){load(-10-k);const solo=stage===2;document.body.classList.toggle('guided',!solo);
  if(solo){say('這次自己做做看!忘了可以按「提示」。');return}
- T_={k,stage,i:0,n:0,base:'/'};$('#map').hidden=true;$('#hint').hidden=true;tutShow()}
-function endCoach(){clearTimeout(idle);T_=null;clearMarks();$('#coach').hidden=true;$('#map').hidden=false;$('#hint').hidden=false;document.body.classList.remove('guided')}
+ T_={k,stage,i:0,n:0,base:'/'};$('#start').hidden=true;$('#map').hidden=true;$('#hint').hidden=true;tutShow()}
+function endCoach(){clearTimeout(idle);T_=null;if(demoOn){demoOn=0;speed=demoSpeed}$('#start').hidden=false;clearMarks();$('#coach').hidden=true;$('#map').hidden=false;$('#hint').hidden=false;document.body.classList.remove('guided')}
 function clearMarks(){marked.forEach(e=>e.classList.remove('tg'));marked=[];$('#finger').hidden=true}
 const step_=()=>TUTS[T_.k].steps[T_.i];
 function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-TW';u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
@@ -472,7 +481,7 @@ function tutShow(){const st=step_(),c=$('#coach');T_.n=0;T_.base=code_();T_.lock
  else if(st.expect||st.done)cursor={key:'main',idx:main.length};
  c.hidden=false;c.innerHTML=`<p><small>${TUTS[T_.k].name} · ${STAGE[T_.stage]} · 第 ${T_.i+1} / ${TUTS[T_.k].steps.length} 步${T_.stage?' · 卡住 10 秒會出現手指':''}</small>${text}</p>`;
  const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;c.append(b)};
- btn('🔊 念給我聽',()=>speak(text));if(st.ok)btn('知道了 ➜',tutNext);btn('✕ 離開',()=>{const k=T_.k;load(0);say('已離開引導,隨時可以從「跟我學」回來。')});
+ btn('🔊 念給我聽',()=>speak(text));if(st.ok)btn('下一步 ➜',tutNext);btn('✕ 離開',()=>{const k=T_.k;load(0);say('已離開引導,隨時可以從「跟我學」回來。')});
  renderCode();
  setTimeout(()=>{if(!T_)return;const e=step_().at();e&&e.scrollIntoView({block:'center',behavior:'instant'});tutSync()},30)}
 function tutNext(){if(!T_)return;tone(700);T_.i++;tutShow()}
@@ -483,15 +492,42 @@ function tutSync(){if(!T_)return;const st=step_();
  if(st.expect&&now!==T_.base){const[m,f]=T_.base.split('/');main=parse(m);func=parse(f);edited();tutShow();reveal();say('差一點!照著手指指的地方做做看。',true);return}
  clearMarks();const e=st.at();if(!e||!T_.reveal&&!st.ok)return;e.classList.add('tg');marked=[e];tutFinger()}
 function tutFinger(){const f=$('#finger');if(!T_||!marked[0])return f.hidden=true;const st=step_(),r=marked[0].getBoundingClientRect();
- f.hidden=!!st.ok||r.bottom<0||r.top>innerHeight;f.style.left=Math.min(r.left+r.width/2-16,innerWidth-44)+'px';f.style.top=r.bottom-6+'px'}
+ if(st.ok){const n=[...$('#coach').querySelectorAll('button')].find(b=>b.textContent.startsWith('下一步'));if(!n)return f.hidden=true;const q=n.getBoundingClientRect();return putFinger(q,true)}
+ if(r.bottom<0||r.top>innerHeight)return f.hidden=true;putFinger(r)}
+function putFinger(r,above){const f=$('#finger');f.hidden=false;f.textContent=above?'👇':'👆';f.style.left=Math.min(r.left+r.width/2-16,innerWidth-44)+'px';f.style.top=(above?r.top-40:r.bottom-6)+'px'}
 addEventListener('scroll',tutFinger,true);addEventListener('resize',tutFinger);
-/* 引導中只開放目前這一步要按的地方 */
-function gate(e){if(!T_||e.target.closest('#coach,#dlg,#snd,#read,.speed'))return;const st=step_(),a=st.at();
- if(!T_.lock&&!st.ok&&(a&&a.contains(e.target)||T_.stage&&st.expect&&e.target.closest('#palette,#code')))return;
- e.preventDefault();e.stopPropagation();if(e.type==='click'){if(!st.ok)reveal();const c=$('#coach');c.classList.remove('nope');void c.offsetWidth;c.classList.add('nope')}}
+/* 自動示範:手指自己點積木、按執行 */
+let demoOn=0,demoSpeed=450,demoSeq=0;
+function bar(text,buttons){const c=$('#coach');c.hidden=false;c.innerHTML=`<p><small>自動示範</small>${text}</p>`;buttons.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;c.append(b)})}
+const tryIt=()=>{delete store.code[0];load(0);showBox()};
+async function runDemo(){stop();load(-10);const me=demoOn=++demoSeq;demoSpeed=speed;speed=700;
+ document.body.classList.add('guided');$('#map').hidden=true;$('#start').hidden=true;
+ const wait=ms=>new Promise(r=>setTimeout(r,ms)),alive=()=>demoOn===me;
+ const say_=t=>bar(t,[['✕ 停止示範',tryIt]]);
+ const point=async(sel,text)=>{say_(text);clearMarks();const e=$(sel);e.scrollIntoView({block:'center',behavior:'instant'});await wait(500);if(!alive())return false;e.classList.add('tg');marked=[e];putFinger(e.getBoundingClientRect());await wait(1300);return alive()};
+ say_('看好囉!目標:讓波波走到房子 🏠。');$('#board').scrollIntoView({block:'center',behavior:'instant'});await wait(2500);if(!alive())return;
+ const moves=[['F','① 在積木箱點「前進」。'],['F','再點一次「前進」。積木由上到下排好。'],['R','到轉角要換方向,點「右轉」。'],['F','再點「前進」。'],['F','最後一個「前進」。② 程式排好了!']];
+ for(const[t,text]of moves){if(!await point('#palette .'+t,text))return;add(t);clearMarks();$('#code .zone').scrollIntoView({block:'nearest'});await wait(900);if(!alive())return}
+ if(!await point('#run','③ 按「執行」。'))return;clearMarks();$('#board').scrollIntoView({block:'center',behavior:'instant'});say_('看!波波照著積木,一個一個做。');play()}
+function demoEnd(){clearMarks();say('示範完成!波波到家了 🎉');demoOn=0;speed=demoSpeed;
+ bar('示範完成!三步驟:點積木 ➜ 排好 ➜ 執行。換你試試看!',[['🎮 換我做',tryIt],['↻ 再看一次',runDemo]])}
+$('#demo').onclick=runDemo;
+
+/* 引導中只開放目前這一步要按的地方;其他點擊一定給回應 */
+let toastT;
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2600)}
+function gate(e){if(!T_&&!demoOn||e.target.closest('#coach,#dlg,#toast,#snd,#read,#learn,#guide,#demo,.speed'))return;
+ if(T_){const st=step_(),a=st.at();
+  if(!T_.lock&&(a&&a.contains(e.target)||T_.stage&&st.expect&&e.target.closest('#palette,#code'))){if(st.ok&&e.type==='click')tutNext();if(!st.ok)return}}
+ e.preventDefault();e.stopPropagation();if(e.type!=='click')return;
+ if(demoOn)return toast('示範播放中。想自己玩,請按下面的「停止示範」。');
+ if(T_.lock)return;const st=step_();
+ toast(st.ok?'請按下面的「下一步」。':'引導中:請按有紅框和 👆 的地方。想自己玩,按下面的「離開」。');
+ if(!st.ok){st.at()?.scrollIntoView({block:'center',behavior:'instant'});reveal()}
+ const c=$('#coach');c.classList.remove('nope');void c.offsetWidth;c.classList.add('nope')}
 document.addEventListener('pointerdown',gate,true);document.addEventListener('click',gate,true);
 $('#step').addEventListener('click',()=>{if(!T_)return;const st=step_();const t=T_;if(st.presses&&++t.n===st.presses){t.lock=true;setTimeout(()=>{if(T_===t){t.lock=false;tutNext()}},speed)}});
-function tutWin(){const k=-10-cur,stage=T_?T_.stage:2;endCoach();store.tut=store.tut||{};store.tut[['','h','s'][stage]+k]=1;save();renderMap();
+function tutWin(){if(demoOn)return demoEnd();const k=-10-cur,stage=T_?T_.stage:2;endCoach();store.tut=store.tut||{};store.tut[['','h','s'][stage]+k]=1;save();renderMap();
  say('成功了!🎉');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.2),i*130));
  const nx=k<TUTS.length-1?['下一個引導 ➜',()=>startTut(k+1)]:['開始闖關 ➜',()=>load(0)];
  modal(`<h3>${['🎉 跟著做完成!','👏 少提示也做到了!','🌟 你自己做到了!'][stage]}</h3><p style="text-align:center">你學到了:${TUTS[k].learn}</p>${stage<2?'<p style="text-align:center">接下來提示會少一點,你可以的!</p>':''}`,
@@ -503,7 +539,8 @@ $('#learn').onclick=()=>{stop();chooser()};
 
 const first=LEVELS.findIndex((_,i)=>!store.stars[i]);
 load(first<0?0:first);
-if(!store.tut&&!Object.keys(store.stars).length)chooser();
+if(!store.tut&&!Object.keys(store.stars).length)modal('<h3>👋 第一次玩嗎?</h3><p style="text-align:center">先看波波示範一次,就知道怎麼開始。</p>',[['▶ 看示範(推薦)',runDemo],['🧭 跟我做',()=>setTimeout(chooser)],['🎮 自己玩',showBox]]);
+$('#nojs').remove();
 </script>
 </body>
 </html>
